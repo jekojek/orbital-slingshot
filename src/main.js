@@ -67,6 +67,11 @@ const game = {
   kickX: 0,
   kickY: 0,
   pendingWin: null,
+  // Outcome of a finished flight (crash/lost/timeout) waiting out its
+  // delay: { status, level, at }. Kept as STATE (not a setTimeout) so a
+  // pause in the middle of the delay cannot swallow it — after resume the
+  // frame loop still applies it. Never leave mode 'flying' with no sim.
+  pendingOutcome: null,
 };
 
 const ui = new UI({
@@ -104,6 +109,7 @@ function loadLevel(id) {
   game.level = level;
   game.mode = 'aim';
   game.sim = null;
+  game.pendingOutcome = null;
   game.trail = [];
   game.starsGot = level.stars.map(() => false);
   game.shotsLeft = level.shots;
@@ -248,20 +254,28 @@ function endFlight(status) {
     audio.denied();
   }
   game.sim = null;
-  setTimeout(() => {
-    if (game.mode !== 'flying') return;
-    if (game.shotsLeft <= 0) {
-      game.mode = 'failed';
-      ui.showFail({ level });
-    } else {
-      game.mode = 'aim';
-      game.trail = [];
-      game.probe = { x: level.probe.x, y: level.probe.y };
-      game.probeVisible = true;
-      defaultAim(level);
-      ui.updateHUD(hudState());
-    }
-  }, status === 'crash' ? 750 : 450);
+  // Do NOT use setTimeout here: if the player pauses during the delay,
+  // a timer callback that bails on `mode !== 'flying'` would be lost
+  // forever and the game would soft-lock in 'flying' with no sim.
+  // The pending outcome lives on game state; the frame loop applies it
+  // once its time comes, even if a pause happened in between.
+  game.pendingOutcome = { status, level, at: performance.now() + (status === 'crash' ? 750 : 450) };
+}
+
+// Apply a delayed flight outcome (crash/lost/timeout) once its delay has
+// elapsed: out of shots -> fail screen, otherwise back to aiming.
+function applyFlightOutcome({ status, level }) {
+  if (game.shotsLeft <= 0) {
+    game.mode = 'failed';
+    ui.showFail({ level });
+  } else {
+    game.mode = 'aim';
+    game.trail = [];
+    game.probe = { x: level.probe.x, y: level.probe.y };
+    game.probeVisible = true;
+    defaultAim(level);
+    ui.updateHUD(hudState());
+  }
 }
 
 function handleFlightEvent(ev) {
@@ -463,6 +477,14 @@ function frame(now) {
       if (guard >= 40) acc = 0;
     }
     renderer.updateParticles(dt);
+  }
+
+  // Delayed flight outcome: applied from game state (not a timer), so a
+  // pause during the delay only postpones it — it can never be lost.
+  if (!paused && game.mode === 'flying' && game.pendingOutcome && now >= game.pendingOutcome.at) {
+    const po = game.pendingOutcome;
+    game.pendingOutcome = null;
+    applyFlightOutcome(po);
   }
 
   // win overlay after the slow-mo moment
