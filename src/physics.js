@@ -1,6 +1,12 @@
 // physics.js — ORBITAL gravity simulation.
 // Pure deterministic code: no DOM, no Math.random, no Date.
 // Fixed timestep 1/120 s, semi-implicit Euler. Importable in Node and browser.
+//
+// Two uses, ONE code path:
+//   - simulateShot(level, shot) — whole-flight simulation (tests, preview).
+//   - createSim(level, shot) — live stepper: the game advances one DT at a
+//     time and reacts to events as they happen. Identical math, so a shot
+//     that verifies in Node flies exactly the same way in the browser.
 
 export const VW = 1280;          // virtual playfield width
 export const VH = 720;           // virtual playfield height
@@ -64,7 +70,7 @@ export function objectPos(obj, t) {
   return { x: obj.x, y: obj.y };
 }
 
-// All gravity wells of a level: planets (wells) + black holes.
+// All gravity bodies of a level: planets (wells) + black holes.
 export function gravityBodies(level) {
   const bodies = [];
   for (const w of level.wells || []) bodies.push({ ...w, kill: false });
@@ -73,158 +79,203 @@ export function gravityBodies(level) {
 }
 
 /**
- * Simulate one shot.
- * level: level object (see levels.js).
- * shot: { angleDeg, power } or { vx, vy }; optional shot.pulse = { t, x, y }
- *   (pulse: at sim time t, add PULSE_DV toward point (x,y) — one pulse only).
- * opts: { maxTime, sampleEvery } — sampleEvery = steps between recorded path points.
- * Returns { status, stars, time, events, path, minClearance, endX, endY }.
- *   status: 'goal' | 'crash' | 'lost' | 'timeout'
- *   stars: boolean[] per star in level.stars
- *   events: [{type:'star'|'goal'|'crash'|'lost'|'timeout'|'portal'|'pulse', t, ...}]
- *   minClearance: smallest (distance - hazardRadius) along the flight (px, >= 0
- *     while alive); a robustness margin for judging how forgiving a shot is.
+ * Live simulation of one shot.
+ * shot: { angleDeg, power } or { vx, vy }.
+ * Returns an object with:
+ *   state: { x, y, vx, vy, t, stars[], status, minClearance, done }
+ *   step(): advance one DT; returns events fired this step
+ *     [{type:'star'|'goal'|'crash'|'lost'|'timeout'|'portal'|'pulse', ...}]
+ *   pulse(x, y): apply the one pulse impulse toward point (x,y); returns
+ *     true if the pulse fired, false if already used.
+ *   status becomes 'goal' | 'crash' | 'lost' | 'timeout' when done.
  */
-export function simulateShot(level, shot, opts = {}) {
-  const maxTime = opts.maxTime ?? MAX_FLIGHT_TIME;
-  const sampleEvery = opts.sampleEvery ?? 6;
+export function createSim(level, shot) {
   const bodies = gravityBodies(level);
   const stars = (level.stars || []).map(() => false);
-  const events = [];
-  const path = [];
-
   let { vx, vy } =
     shot.vx !== undefined ? { vx: shot.vx, vy: shot.vy } : shotVelocity(shot.angleDeg, shot.power);
-  let x = level.probe.x;
-  let y = level.probe.y;
-  let t = 0;
+  const state = {
+    x: level.probe.x, y: level.probe.y, vx, vy,
+    t: 0, stars, status: 'flying', minClearance: Infinity, done: false,
+  };
   let pulsed = false;
   let portalCd = 0;
-  let minClearance = Infinity;
-  let status = 'timeout';
-  let step = 0;
 
-  const maxSteps = Math.ceil(maxTime / DT);
-  for (step = 0; step < maxSteps; step++) {
+  function checkCollectibles(events) {
+    (level.stars || []).forEach((s, i) => {
+      if (!state.stars[i] && Math.hypot(s.x - state.x, s.y - state.y) < STAR_R) {
+        state.stars[i] = true;
+        events.push({ type: 'star', index: i, t: state.t });
+      }
+    });
+    return Math.hypot(level.goal.x - state.x, level.goal.y - state.y) < level.goal.r;
+  }
+
+  function step() {
+    if (state.done) return [];
+    const events = [];
+    const { t } = state;
+
     // --- gravity ---
     let ax = 0;
     let ay = 0;
     for (const b of bodies) {
       const p = objectPos(b, t);
-      const dx = p.x - x;
-      const dy = p.y - y;
+      const dx = p.x - state.x;
+      const dy = p.y - state.y;
       const r2 = dx * dx + dy * dy + EPS2;
       const s = (G * (b.mass ?? 1)) / (r2 * Math.sqrt(r2));
       ax += dx * s;
       ay += dy * s;
     }
     // --- integrate (semi-implicit Euler) ---
-    vx += ax * DT;
-    vy += ay * DT;
-    const sp = Math.hypot(vx, vy);
+    state.vx += ax * DT;
+    state.vy += ay * DT;
+    const sp = Math.hypot(state.vx, state.vy);
     if (sp > MAX_SPEED) {
-      vx = (vx / sp) * MAX_SPEED;
-      vy = (vy / sp) * MAX_SPEED;
+      state.vx = (state.vx / sp) * MAX_SPEED;
+      state.vy = (state.vy / sp) * MAX_SPEED;
     }
-    x += vx * DT;
-    y += vy * DT;
-    t += DT;
+    state.x += state.vx * DT;
+    state.y += state.vy * DT;
+    state.t += DT;
     if (portalCd > 0) portalCd -= DT;
 
-    if (step % sampleEvery === 0) path.push({ x, y });
-
-    // --- pulse ---
-    if (shot.pulse && !pulsed && t >= shot.pulse.t) {
-      pulsed = true;
-      const dx = shot.pulse.x - x;
-      const dy = shot.pulse.y - y;
-      const d = Math.hypot(dx, dy) || 1;
-      vx += (dx / d) * PULSE_DV;
-      vy += (dy / d) * PULSE_DV;
-      events.push({ type: 'pulse', t });
-    }
-
-    // --- stars + goal (checked BEFORE portals AND after: a star sitting
-    // next to a portal mouth must still count when the probe passes it
-    // in the same step it teleports) ---
-    const checkCollectibles = () => {
-      (level.stars || []).forEach((s, i) => {
-        if (!stars[i] && Math.hypot(s.x - x, s.y - y) < STAR_R) {
-          stars[i] = true;
-          events.push({ type: 'star', index: i, t });
-        }
-      });
-      if (Math.hypot(level.goal.x - x, level.goal.y - y) < level.goal.r) return true;
-      return false;
-    };
-    let inGoal = checkCollectibles();
+    // --- stars + goal, checked BEFORE portals (a star at a portal mouth
+    // must still count in the step the probe teleports) ---
+    let inGoal = checkCollectibles(events);
 
     // --- portals (momentum preserved, teleport to partner) ---
     if (portalCd <= 0) {
       for (const p of level.portals || []) {
-        const da = Math.hypot(p.a.x - x, p.a.y - y);
-        const db = Math.hypot(p.b.x - x, p.b.y - y);
+        const da = Math.hypot(p.a.x - state.x, p.a.y - state.y);
+        const db = Math.hypot(p.b.x - state.x, p.b.y - state.y);
+        const spd = Math.hypot(state.vx, state.vy) || 1;
         if (da < p.r) {
-          x = p.b.x + (vx / (Math.hypot(vx, vy) || 1)) * (p.r + 4);
-          y = p.b.y + (vy / (Math.hypot(vx, vy) || 1)) * (p.r + 4);
+          state.x = p.b.x + (state.vx / spd) * (p.r + 4);
+          state.y = p.b.y + (state.vy / spd) * (p.r + 4);
           portalCd = PORTAL_COOLDOWN;
-          events.push({ type: 'portal', t });
+          events.push({ type: 'portal', t: state.t });
           break;
         }
         if (db < p.r) {
-          x = p.a.x + (vx / (Math.hypot(vx, vy) || 1)) * (p.r + 4);
-          y = p.a.y + (vy / (Math.hypot(vx, vy) || 1)) * (p.r + 4);
+          state.x = p.a.x + (state.vx / spd) * (p.r + 4);
+          state.y = p.a.y + (state.vy / spd) * (p.r + 4);
           portalCd = PORTAL_COOLDOWN;
-          events.push({ type: 'portal', t });
+          events.push({ type: 'portal', t: state.t });
           break;
         }
       }
     }
-    if (!inGoal) inGoal = checkCollectibles();
+    if (!inGoal) inGoal = checkCollectibles(events);
 
-    // --- goal ---
     if (inGoal) {
-      status = 'goal';
-      events.push({ type: 'goal', t });
-      break;
+      state.status = 'goal';
+      state.done = true;
+      events.push({ type: 'goal', t: state.t });
+      return events;
     }
 
     // --- hazards + clearance ---
     let crashed = null;
     for (const b of bodies) {
-      const p = objectPos(b, t);
-      const d = Math.hypot(p.x - x, p.y - y);
+      const p = objectPos(b, state.t);
+      const d = Math.hypot(p.x - state.x, p.y - state.y);
       const clearance = d - (b.r + PROBE_R);
-      if (clearance < minClearance) minClearance = clearance;
+      if (clearance < state.minClearance) state.minClearance = clearance;
       if (d < b.r + PROBE_R - 2) crashed = b.kill ? 'blackhole' : 'planet';
     }
     for (const a of level.asteroids || []) {
-      const p = objectPos(a, t);
-      const d = Math.hypot(p.x - x, p.y - y);
+      const p = objectPos(a, state.t);
+      const d = Math.hypot(p.x - state.x, p.y - state.y);
       const clearance = d - (a.r + PROBE_R);
-      if (clearance < minClearance) minClearance = clearance;
+      if (clearance < state.minClearance) state.minClearance = clearance;
       if (d < a.r + PROBE_R - 2) crashed = 'asteroid';
     }
     if (crashed) {
-      status = 'crash';
-      events.push({ type: 'crash', what: crashed, t });
-      break;
+      state.status = 'crash';
+      state.done = true;
+      events.push({ type: 'crash', what: crashed, t: state.t });
+      return events;
     }
 
     // --- out of bounds ---
     if (
-      x < -BOUND_MARGIN || x > VW + BOUND_MARGIN ||
-      y < -BOUND_MARGIN || y > VH + BOUND_MARGIN
+      state.x < -BOUND_MARGIN || state.x > VW + BOUND_MARGIN ||
+      state.y < -BOUND_MARGIN || state.y > VH + BOUND_MARGIN
     ) {
-      status = 'lost';
-      events.push({ type: 'lost', t });
-      break;
+      state.status = 'lost';
+      state.done = true;
+      events.push({ type: 'lost', t: state.t });
+      return events;
     }
-  }
-  if (status === 'timeout') events.push({ type: 'timeout', t });
-  if (!isFinite(minClearance)) minClearance = 999;
 
-  return { status, stars, time: t, events, path, minClearance, endX: x, endY: y };
+    // --- timeout ---
+    if (state.t >= MAX_FLIGHT_TIME) {
+      state.status = 'timeout';
+      state.done = true;
+      events.push({ type: 'timeout', t: state.t });
+      return events;
+    }
+    return events;
+  }
+
+  function pulse(x, y) {
+    if (pulsed || state.done) return false;
+    pulsed = true;
+    const dx = x - state.x;
+    const dy = y - state.y;
+    const d = Math.hypot(dx, dy) || 1;
+    state.vx += (dx / d) * PULSE_DV;
+    state.vy += (dy / d) * PULSE_DV;
+    return true;
+  }
+
+  return {
+    state,
+    step,
+    pulse,
+    get pulseUsed() { return pulsed; },
+  };
+}
+
+/**
+ * Simulate one shot to completion.
+ * shot: { angleDeg, power } or { vx, vy }; optional shot.pulse = { t, x, y }
+ *   (pulse: at sim time t, add PULSE_DV toward point (x,y) — one pulse only).
+ * opts: { maxTime, sampleEvery } — sampleEvery = steps between recorded path points.
+ * Returns { status, stars, time, events, path, minClearance, endX, endY }.
+ */
+export function simulateShot(level, shot, opts = {}) {
+  const maxTime = opts.maxTime ?? MAX_FLIGHT_TIME;
+  const sampleEvery = opts.sampleEvery ?? 6;
+  const sim = createSim(level, shot);
+  const events = [];
+  const path = [];
+  let step = 0;
+  while (!sim.state.done && sim.state.t < maxTime) {
+    if (shot.pulse && !sim.pulseUsed && sim.state.t >= shot.pulse.t) {
+      sim.pulse(shot.pulse.x, shot.pulse.y);
+      events.push({ type: 'pulse', t: sim.state.t });
+    }
+    if (step % sampleEvery === 0) path.push({ x: sim.state.x, y: sim.state.y });
+    events.push(...sim.step());
+    step++;
+  }
+  if (!sim.state.done) {
+    sim.state.status = 'timeout';
+    events.push({ type: 'timeout', t: sim.state.t });
+  }
+  return {
+    status: sim.state.status,
+    stars: sim.state.stars,
+    time: sim.state.t,
+    events,
+    path,
+    minClearance: isFinite(sim.state.minClearance) ? sim.state.minClearance : 999,
+    endX: sim.state.x,
+    endY: sim.state.y,
+  };
 }
 
 // Preview points for the aim dotted line: same integrator, no pulse, 5 s max.
