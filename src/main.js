@@ -255,6 +255,7 @@ function endFlight(status) {
       ui.showFail({ level });
     } else {
       game.mode = 'aim';
+      game.trail = [];
       game.probe = { x: level.probe.x, y: level.probe.y };
       game.probeVisible = true;
       defaultAim(level);
@@ -504,8 +505,13 @@ function frame(now) {
     const { angle, power } = currentAim();
     preview = previewPath(game.level, angle, power);
     if (game.drag) {
+      // slingshot band: from the probe, stretched along the pull-back vector
+      // (reads correctly wherever the drag started, not just at the probe)
       dragFrom = { x: game.level.probe.x, y: game.level.probe.y };
-      dragTo = { x: game.drag.curX, y: game.drag.curY };
+      dragTo = {
+        x: game.level.probe.x + (game.drag.curX - game.drag.startX),
+        y: game.level.probe.y + (game.drag.curY - game.drag.startY),
+      };
     }
   }
 

@@ -59,11 +59,11 @@ function makePlanetSprite(r, c1, c2, seed) {
   g.fill();
   // craters / bands (seeded, stable per planet)
   const rnd = lcg(seed);
-  g.globalAlpha = 0.25;
+  g.globalAlpha = 0.16;
   for (let i = 0; i < 5; i++) {
     const a = rnd() * Math.PI * 2;
     const d = rnd() * r * 0.55;
-    const cr = r * (0.12 + rnd() * 0.2);
+    const cr = r * (0.1 + rnd() * 0.13);
     g.fillStyle = rnd() > 0.5 ? '#ffffff' : '#000000';
     g.beginPath();
     g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cr, 0, Math.PI * 2);
@@ -283,10 +283,10 @@ export class Renderer {
       ctx.arc(gx, gy, gr * pulse, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.globalAlpha = 0.35 + 0.1 * Math.sin(this.time * 3);
+      ctx.globalAlpha = 0.12;
       ctx.fillStyle = '#7ef0c1';
       ctx.beginPath();
-      ctx.arc(gx, gy, gr * 0.55, 0, Math.PI * 2);
+      ctx.arc(gx, gy, gr * 0.45, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       // glow

@@ -62,8 +62,8 @@ export class UI {
     const pi = this.el['pulse-ind'];
     if (level.id >= 8) {
       pi.classList.remove('hidden');
-      pi.textContent = pulseAvailable && !pulseUsed ? '⚡ PULSE: klik saat terbang' : '⚡ pulse dipakai';
-      pi.classList.toggle('used', !pulseAvailable || pulseUsed);
+      pi.textContent = pulseUsed ? '⚡ pulse dipakai' : '⚡ PULSE: klik saat terbang';
+      pi.classList.toggle('used', !!pulseUsed);
     } else {
       pi.classList.add('hidden');
     }
