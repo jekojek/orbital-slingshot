@@ -13,7 +13,13 @@ class AudioEngine {
     this.bus = null;
     this.noiseBuf = null;
     this.ambientNodes = null;
-    this.muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
+    // localStorage access itself can throw (blocked storage); never let
+    // the mute read break startup.
+    let muted = false;
+    try {
+      muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
+    } catch { /* ignore — stay unmuted */ }
+    this.muted = muted;
     this.starCombo = 0;
   }
 

@@ -10,19 +10,48 @@ import { UI } from './ui.js';
 const SAVE_KEY = 'orbital-save-v1';
 const JUICE_KEY = 'orbital-juice-off';
 
+const SAVE_DEFAULTS = { unlocked: 1, stars: {}, best: {}, lastLevel: 1, juiceOff: false };
+
+// Every localStorage read is guarded: storage access itself can throw
+// (blocked cookies / private mode), and a hand-edited or corrupt save
+// must never produce NaN or unlock-all. Each field is validated
+// individually; anything invalid falls back to the clean default.
 function loadSave() {
+  const fallback = { ...SAVE_DEFAULTS, stars: {}, best: {} };
+  let raw;
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    return {
-      unlocked: Math.min(30, Math.max(1, s.unlocked || 1)),
-      stars: s.stars || {},
-      best: s.best || {},
-      lastLevel: Math.min(30, Math.max(1, s.lastLevel || 1)),
-      juiceOff: s.juiceOff === true,
-    };
+    raw = localStorage.getItem(SAVE_KEY);
   } catch {
-    return { unlocked: 1, stars: {}, best: {}, lastLevel: 1, juiceOff: false };
+    return fallback;
   }
+  let s;
+  try {
+    s = JSON.parse(raw || '{}');
+  } catch {
+    return fallback;
+  }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return fallback;
+  const out = fallback;
+  if (Number.isInteger(s.unlocked) && s.unlocked >= 1 && s.unlocked <= 30) out.unlocked = s.unlocked;
+  if (Number.isInteger(s.lastLevel) && s.lastLevel >= 1 && s.lastLevel <= 30) out.lastLevel = s.lastLevel;
+  if (s.stars && typeof s.stars === 'object' && !Array.isArray(s.stars)) {
+    for (const [k, v] of Object.entries(s.stars)) {
+      const id = Number(k);
+      if (Number.isInteger(id) && id >= 1 && id <= 30 && Number.isInteger(v) && v >= 0 && v <= 3) {
+        out.stars[id] = v;
+      }
+    }
+  }
+  if (s.best && typeof s.best === 'object' && !Array.isArray(s.best)) {
+    for (const [k, v] of Object.entries(s.best)) {
+      const id = Number(k);
+      if (Number.isInteger(id) && id >= 1 && id <= 30 && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        out.best[id] = v;
+      }
+    }
+  }
+  out.juiceOff = s.juiceOff === true;
+  return out;
 }
 
 function storeSave(save) {
