@@ -598,8 +598,10 @@ function frame(now) {
   });
 }
 
-// boot: straight into the last unlocked level (Level 1 on first run)
-loadLevel(save.lastLevel <= save.unlocked ? save.lastLevel : 1);
+// boot: ALWAYS Level 1 (DESIGN.md §5) — a fresh bot playtest must land on
+// Level 1, and a returning player picks up from level select in one click.
+// Progress (unlocks/stars) is still saved and shown in level select.
+loadLevel(1);
 requestAnimationFrame(frame);
 
 // Read-only debug handle for automated playtests (harmless in production).
