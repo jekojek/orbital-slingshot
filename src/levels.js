@@ -320,7 +320,7 @@ export const LEVELS = [
     goal: { x: 1130, y: 260, r: 34 },
     stars: [{ x: 250, y: 470 }, { x: 700, y: 460 }, { x: 980, y: 240 }],
     wells: [{ x: 500, y: 360, r: 50, mass: 1.6 }, { x: 820, y: 360, r: 50, mass: 1.6 }],
-    blackHoles: [{ x: 640, y: 340, r: 24, mass: 1.2 }],
+    blackHoles: [{ x: 660, y: 360, r: 24, mass: 1.2 }],
     portals: [{ a: { x: 300, y: 560 }, b: { x: 700, y: 460 }, r: 28 }],
     asteroids: [{ r: 16, path: [[900, 140], [900, 580]], speed: 120 }],
     hint: 'Orbit terakhir: semua yang kau pelajari, dalam satu penerbangan.',
