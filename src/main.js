@@ -359,6 +359,9 @@ function toVirtual(clientX, clientY) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  // Left button only: a right/middle drag must not aim or launch, and a
+  // right/middle click mid-flight must not pulse. (Touch/pen report 0.)
+  if (e.button !== 0) return;
   audio.ensure();
   if (game.overlayOpen || game.mode === 'paused' || game.mode === 'won' || game.mode === 'failed') return;
   const p = toVirtual(e.clientX, e.clientY);
@@ -389,6 +392,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (!game.drag || game.mode !== 'aim') return;
+  if ((e.buttons & 1) === 0) return; // primary (left) button no longer held
   game.drag.curX += (e.clientX - game.drag.lastCX) / renderer.scale;
   game.drag.curY += (e.clientY - game.drag.lastCY) / renderer.scale;
   game.drag.lastCX = e.clientX;
@@ -396,6 +400,9 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  // Only a left-button release launches; releasing another button
+  // mid-drag must neither launch nor cancel the left drag.
+  if (e.button !== 0) return;
   if (!game.drag || game.mode !== 'aim') { game.drag = null; return; }
   game.drag.curX += (e.clientX - game.drag.lastCX) / renderer.scale;
   game.drag.curY += (e.clientY - game.drag.lastCY) / renderer.scale;
@@ -406,6 +413,10 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 canvas.addEventListener('pointercancel', () => { game.drag = null; });
+
+// No context menu over the playfield: a right-click must be a no-op,
+// not a menu popping up over the game.
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
