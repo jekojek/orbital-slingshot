@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "ORBITAL",
+  "tagline": "Slingshot around planets. Chain the orbits. Catch every star.",
+  "description": "A gravity-slingshot puzzle: drag, aim, release, and bend your probe's path around planets, black holes and portals. One shot, three stars, thirty handcrafted orbits.",
+  "genre": "puzzle-casual",
+  "kind": "game",
+  "controls": "auto",
+  "players": {
+    "mode": "single"
+  }
+}
