@@ -95,7 +95,7 @@ export const LEVELS = [
     stars: [{ x: 400, y: 350 }, { x: 640, y: 550 }, { x: 900, y: 300 }],
     wells: [{ x: 420, y: 480, r: 45, mass: 1.2 }, { x: 860, y: 360, r: 45, mass: 1.2 }],
     hint: 'Tiga bintang, dua planet — satu tembakan bisa merangkai semuanya.',
-    solution: { angleDeg: 245, power: 0.275, pulse: { t: 4.6, x: 927, y: 554 } },
+    solution: { angleDeg: 245, power: 0.275, pulse: { t: 4.6, x: 935, y: 547 } },
   },
   {
     id: 10, world: 2, name: 'Event Horizon', par: 2, shots: 4,
@@ -105,7 +105,7 @@ export const LEVELS = [
     wells: [{ x: 950, y: 180, r: 40, mass: 1.0 }],
     blackHoles: [{ x: 640, y: 360, r: 26, mass: 2.0 }],
     hint: 'Lubang hitam menarik segalanya — lewati dari jauh, jangan jatuh.',
-    solution: { angleDeg: 299, power: 0.275, pulse: { t: 7.8, x: 449, y: 776 } },
+    solution: { angleDeg: 299, power: 0.275, pulse: { t: 7, x: 455, y: 700 } },
   },
   {
     id: 11, world: 2, name: 'Crush', par: 2, shots: 4,
@@ -199,7 +199,7 @@ export const LEVELS = [
     stars: [{ x: 640, y: 260 }],
     asteroids: [{ r: 18, path: [[640, 120], [640, 600]], speed: 170 }],
     hint: 'Asteroid melintas di jalurmu — atur power supaya waktunya pas.',
-    solution: { angleDeg: 346, power: 0.1, pulse: { t: 4.6, x: 828, y: 375 } },
+    solution: { angleDeg: 346, power: 0.1, pulse: { t: 5.2, x: 879, y: 362 } },
   },
   {
     id: 20, world: 4, name: 'Crossfire', par: 2, shots: 4,
@@ -212,7 +212,7 @@ export const LEVELS = [
       { r: 18, path: [[800, 600], [800, 120]], speed: 180 },
     ],
     hint: 'Dua asteroid menyilang — selip di antara ritme mereka.',
-    solution: { angleDeg: 317, power: 0.225, pulse: { t: 4, x: 525, y: 610 } },
+    solution: { angleDeg: 317, power: 0.225, pulse: { t: 9.6, x: 756, y: 181 } },
   },
   {
     id: 21, world: 4, name: 'Moving Day', par: 2, shots: 4,
@@ -234,7 +234,7 @@ export const LEVELS = [
       { r: 16, path: [[820, 540], [820, 180]], speed: 160 },
     ],
     hint: 'Planet di tengah, asteroid di kedua sisi — terbang tenang, jangan panik.',
-    solution: { angleDeg: 309, power: 0.4, pulse: { t: 1.6, x: 1003, y: 144 } },
+    solution: { angleDeg: 309, power: 0.4, pulse: { t: 2, x: 1111, y: 299 } },
   },
   {
     id: 23, world: 4, name: 'Rail & Fold', par: 2, shots: 4,
@@ -255,7 +255,7 @@ export const LEVELS = [
     blackHoles: [{ x: 1000, y: 200, r: 24, mass: 1.5 }],
     asteroids: [{ r: 16, path: [[500, 120], [500, 600]], speed: 170 }],
     hint: 'Badai penuh: planet, lubang hitam, asteroid — pulse siap menyelamatkanmu.',
-    solution: { angleDeg: 78, power: 0.25, pulse: { t: 8.2, x: 363, y: 572 } },
+    solution: { angleDeg: 78, power: 0.25, pulse: { t: 8.2, x: 366, y: 569 } },
   },
 
   // ---- World 5: Deep Orbit ----
@@ -301,7 +301,7 @@ export const LEVELS = [
       { x: 900, y: 360, r: 40, mass: 1.1 },
     ],
     hint: 'Tiga sumur segaris — slalom di antara mereka.',
-    solution: { angleDeg: 52, power: 0.6, pulse: { t: 8.2, x: 412, y: 573 } },
+    solution: { angleDeg: 52, power: 0.6, pulse: { t: 7.6, x: 493, y: 497 } },
   },
   {
     id: 29, world: 5, name: 'One Shot', par: 1, shots: 3,

@@ -97,17 +97,37 @@ async function playSolution(page, levelId) {
   await page.mouse.move(startX + dx, startY + dy, { steps: 12 });
   await page.mouse.up();
   if (sol.pulse) {
-    // wait until pulse time, then click toward the pulse target point
-    await page.waitForTimeout(sol.pulse.t * 1000);
-    const click = await page.evaluate(({ tx, ty }) => {
+    // Fire the pulse from INSIDE the page: an in-page 2ms watcher polls the
+    // sim clock and dispatches a synthetic pointerdown at the pulse moment.
+    // CDP round-trips would land the click 0.03-0.08s late in sim time,
+    // which is enough to break knife's-edge pulse solutions (L09 fails a
+    // late pulse, L28 fails an early one). The click point is computed from
+    // the probe's LIVE position at fire time, 250px along the intended
+    // pulse direction (the direction is what the pulse uses).
+    await page.evaluate(({ t, px, py }) => new Promise((resolve) => {
       const c = document.getElementById('game');
-      const rect = c.getBoundingClientRect();
-      const scale = Math.min(rect.width / 1280, rect.height / 720);
-      const ox = (rect.width - 1280 * scale) / 2;
-      const oy = (rect.height - 720 * scale) / 2;
-      return { x: ox + tx * scale, y: oy + ty * scale };
-    }, { tx: sol.pulse.x, ty: sol.pulse.y });
-    await page.mouse.click(click.x, click.y);
+      const fire = (tx, ty) => {
+        const rect = c.getBoundingClientRect();
+        const scale = Math.min(rect.width / 1280, rect.height / 720);
+        const ox = (rect.width - 1280 * scale) / 2;
+        const oy = (rect.height - 720 * scale) / 2;
+        c.dispatchEvent(new PointerEvent('pointerdown', { clientX: ox + tx * scale, clientY: oy + ty * scale, pointerId: 1, bubbles: true }));
+      };
+      const id = setInterval(() => {
+        const g = window.__orbital.game;
+        if (!g.sim || g.sim.done) { clearInterval(id); resolve(false); return; }
+        if (g.sim.state.t >= t) {
+          clearInterval(id);
+          const dx = px - g.sim.state.x, dy = py - g.sim.state.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const tx = Math.min(1260, Math.max(20, g.sim.state.x + (dx / d) * 250));
+          const ty = Math.min(700, Math.max(20, g.sim.state.y + (dy / d) * 250));
+          fire(tx, ty);
+          resolve(true);
+        }
+      }, 2);
+      setTimeout(() => { clearInterval(id); resolve(false); }, 20000);
+    }), { t: sol.pulse.t, px: sol.pulse.x, py: sol.pulse.y });
   }
   // wait for the flight + win overlay (max 16 s)
   let won = false;
