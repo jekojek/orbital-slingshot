@@ -178,9 +178,12 @@ function currentAim() {
   return { angle: game.aimAngle, power: game.aimPower, dragLen: 0 };
 }
 
-function launch() {
+function launch(explicitAim) {
   if (game.mode !== 'aim' || game.shotsLeft <= 0) return;
-  const { angle, power } = currentAim();
+  // NOTE: pointerup clears game.drag before calling launch(), so the drag
+  // aim must be passed in explicitly — currentAim() only knows the drag
+  // while it is still held (or the keyboard aim otherwise).
+  const { angle, power } = explicitAim || currentAim();
   if (power < 0.03) return; // accidental tap, not a shot
   game.shotsUsed++;
   game.shotsLeft--;
@@ -331,7 +334,10 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (game.mode === 'aim') {
-    game.drag = { startX: p.x, startY: p.y, curX: p.x, curY: p.y };
+    // Drag is measured from the pointerdown point, accumulated from pointer
+    // deltas (not absolute position) so a pull-back can continue past the
+    // window edge while pointer capture holds the drag.
+    game.drag = { startX: p.x, startY: p.y, curX: p.x, curY: p.y, lastCX: e.clientX, lastCY: e.clientY };
     game.keyboardAiming = false;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   }
@@ -339,19 +345,20 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (!game.drag || game.mode !== 'aim') return;
-  const p = toVirtual(e.clientX, e.clientY);
-  game.drag.curX = p.x;
-  game.drag.curY = p.y;
+  game.drag.curX += (e.clientX - game.drag.lastCX) / renderer.scale;
+  game.drag.curY += (e.clientY - game.drag.lastCY) / renderer.scale;
+  game.drag.lastCX = e.clientX;
+  game.drag.lastCY = e.clientY;
 });
 
 canvas.addEventListener('pointerup', (e) => {
   if (!game.drag || game.mode !== 'aim') { game.drag = null; return; }
-  const p = toVirtual(e.clientX, e.clientY);
-  game.drag.curX = p.x;
-  game.drag.curY = p.y;
+  game.drag.curX += (e.clientX - game.drag.lastCX) / renderer.scale;
+  game.drag.curY += (e.clientY - game.drag.lastCY) / renderer.scale;
+  const aim = currentAim(); // capture the drag aim BEFORE clearing the drag
   const len = Math.hypot(game.drag.curX - game.drag.startX, game.drag.curY - game.drag.startY);
   game.drag = null;
-  if (len > 14) launch();
+  if (len > 14) launch(aim);
 });
 
 canvas.addEventListener('pointercancel', () => { game.drag = null; });
@@ -450,7 +457,7 @@ function frame(now) {
         game.trail.push({ x: game.probe.x, y: game.probe.y });
         if (game.trail.length > 300) game.trail.shift();
         for (const ev of events) handleFlightEvent(ev);
-        if (game.sim.done) break;
+        if (!game.sim || game.sim.done) break;
       }
       if (guard >= 40) acc = 0;
     }
@@ -526,3 +533,6 @@ function frame(now) {
 // boot: straight into the last unlocked level (Level 1 on first run)
 loadLevel(save.lastLevel <= save.unlocked ? save.lastLevel : 1);
 requestAnimationFrame(frame);
+
+// Read-only debug handle for automated playtests (harmless in production).
+window.__orbital = { game, save, loadLevel, LEVELS, launch, currentAim };
