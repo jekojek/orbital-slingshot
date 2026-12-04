@@ -63,7 +63,16 @@ function totalScore(save) {
 }
 
 const save = loadSave();
-const juiceOff = () => window.JUICE_OFF === true || save.juiceOff;
+// Also honour the localStorage flag (used by the automated juice-OFF check).
+const juiceOff = () => {
+  if (window.JUICE_OFF === true || save.juiceOff) return true;
+  try {
+    const v = localStorage.getItem(JUICE_KEY);
+    return v === 'true' || v === '1';
+  } catch {
+    return false;
+  }
+};
 
 const canvas = document.getElementById('game');
 const renderer = new Renderer(canvas);
