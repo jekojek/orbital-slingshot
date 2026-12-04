@@ -33,6 +33,7 @@ async function launchCrash(page) {
   // wait until the crash has been processed (sim cleared, outcome pending)
   await page.waitForFunction(
     () => { const g = window.__orbital.game; return g.sim === null && g.mode === 'flying'; },
+    undefined,
     { timeout: 8000, polling: 10 }
   );
 }
@@ -40,8 +41,8 @@ async function launchCrash(page) {
 async function scenario(page, label, lastShot) {
   console.log(`\n--- ${label} ---`);
   await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
-  await page.waitForFunction(() => window.__orbital.game.mode === 'aim', { timeout: 8000 });
+  await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
+  await page.waitForFunction(() => window.__orbital.game.mode === 'aim', undefined, { timeout: 8000 });
   if (lastShot) await page.evaluate(() => { window.__orbital.game.shotsLeft = 1; });
   await launchCrash(page);
   const atCrash = await page.evaluate(state);
@@ -75,6 +76,7 @@ async function scenario(page, label, lastShot) {
     try {
       await page.waitForFunction(
         () => ['won-anim', 'won'].includes(window.__orbital.game.mode),
+        undefined,
         { timeout: 15000 }
       );
       won = true;

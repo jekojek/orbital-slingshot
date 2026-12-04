@@ -131,11 +131,22 @@ export const LEVELS = [
   {
     id: 13, world: 3, name: 'First Fold', par: 1, shots: 3,
     probe: { x: 150, y: 360 },
-    goal: { x: 1150, y: 180, r: 34 },
-    stars: [{ x: 900, y: 250 }],
-    portals: [{ a: { x: 520, y: 360 }, b: { x: 880, y: 300 }, r: 30 }],
-    hint: 'Masuk portal ungu — keluar di pasangannya, kecepatan tetap.',
-    solution: { angleDeg: 349.75, power: 0.575 },
+    goal: { x: 1150, y: 200, r: 34 },
+    stars: [{ x: 1040, y: 230 }],
+    // A wall across the middle: two giant planets + a black hole between
+    // them. The direct route is blocked — every straight or arcing shot
+    // crashes or is captured — so the ONLY reasonable route is through
+    // the portal: shoot into mouth (a), come out of (b) past the wall.
+    // (Grid-checked: 0 no-portal solutions at 1 deg / 0.025 power;
+    // the wall's gravity even funnels near-misses into the portal mouth.)
+    wells: [
+      { x: 640, y: 220, r: 80, mass: 1.2 },
+      { x: 640, y: 500, r: 80, mass: 1.2 },
+    ],
+    blackHoles: [{ x: 640, y: 360, r: 26, mass: 3.0 }],
+    portals: [{ a: { x: 380, y: 360 }, b: { x: 900, y: 250 }, r: 30 }],
+    hint: 'Tembok planet dan lubang hitam menghalangi jalan — lipat lewat portal ungu.',
+    solution: { angleDeg: 352.5, power: 0.9625 },
   },
   {
     id: 14, world: 3, name: 'Fold Twice', par: 2, shots: 4,

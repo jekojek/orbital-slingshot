@@ -35,7 +35,7 @@ for (const c of CASES) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await ctx.addInitScript((save) => localStorage.setItem('orbital-save-v1', save), c.save);
   await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
+  await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
   const mode = await page.evaluate(() => window.__orbital.game.mode);
   const level = await page.evaluate(() => window.__orbital.game.level.id);
   const unlocked = await page.evaluate(() => window.__orbital.save.unlocked);
@@ -61,7 +61,7 @@ for (const c of CASES) {
     Storage.prototype.getItem = function () { throw new Error('storage blocked'); };
   });
   await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
+  await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
   const mode = await page.evaluate(() => window.__orbital.game.mode);
   const level = await page.evaluate(() => window.__orbital.game.level.id);
   const unlocked = await page.evaluate(() => window.__orbital.save.unlocked);

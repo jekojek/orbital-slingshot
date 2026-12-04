@@ -36,8 +36,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(BASE, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
-await page.waitForFunction(() => window.__orbital.game.mode === 'aim', { timeout: 8000 });
+await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
+await page.waitForFunction(() => window.__orbital.game.mode === 'aim', undefined, { timeout: 8000 });
 
 // 1) right-button drag: no launch, no drag state left behind
 await drag(page, 'right');
@@ -56,7 +56,7 @@ check('left drag launches', s.mode === 'flying' && s.shotsLeft === 2, `mode=${s.
 
 // 4) keyboard launch still works (fresh level)
 await page.evaluate(() => window.__orbital.loadLevel(1));
-await page.waitForFunction(() => window.__orbital.game.mode === 'aim', { timeout: 5000 });
+await page.waitForFunction(() => window.__orbital.game.mode === 'aim', undefined, { timeout: 5000 });
 await page.keyboard.press(' ');
 await page.waitForTimeout(200);
 s = await page.evaluate(snap);
@@ -70,7 +70,7 @@ await page.evaluate(() => {
   o.game.aimPower = 0.69;
   o.launch();
 });
-await page.waitForFunction(() => window.__orbital.game.mode === 'flying', { timeout: 5000 });
+await page.waitForFunction(() => window.__orbital.game.mode === 'flying', undefined, { timeout: 5000 });
 await page.mouse.click(640, 300, { button: 'right' });
 await page.waitForTimeout(150);
 s = await page.evaluate(snap);

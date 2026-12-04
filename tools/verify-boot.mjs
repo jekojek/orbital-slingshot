@@ -25,13 +25,13 @@ await ctx.addInitScript(() => localStorage.setItem('orbital-save-v1', JSON.strin
   unlocked: 30, stars: { 1: 3, 2: 2 }, best: { 1: 450 }, lastLevel: 3,
 })));
 await page.goto(BASE, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
+await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
 // play to Level 3, then reload
 await page.evaluate(() => window.__orbital.loadLevel(3));
-await page.waitForFunction(() => window.__orbital.game.level.id === 3, { timeout: 5000 });
+await page.waitForFunction(() => window.__orbital.game.level.id === 3, undefined, { timeout: 5000 });
 console.log('  reached level 3, reloading...');
 await page.reload({ waitUntil: 'load' });
-await page.waitForFunction(() => window.__orbital, { timeout: 8000 });
+await page.waitForFunction(() => window.__orbital, undefined, { timeout: 8000 });
 const level = await page.evaluate(() => window.__orbital.game.level.id);
 const mode = await page.evaluate(() => window.__orbital.game.mode);
 const save = await page.evaluate(() => window.__orbital.save);

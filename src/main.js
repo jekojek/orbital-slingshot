@@ -96,6 +96,7 @@ const game = {
   kickX: 0,
   kickY: 0,
   pendingWin: null,
+  portalsUsed: 0, // portal events this level attempt (debug/playtest hook)
   // Outcome of a finished flight (crash/lost/timeout) waiting out its
   // delay: { status, level, at }. Kept as STATE (not a setTimeout) so a
   // pause in the middle of the delay cannot swallow it — after resume the
@@ -144,6 +145,7 @@ function loadLevel(id) {
   game.shotsLeft = level.shots;
   game.shotsUsed = 0;
   game.pulseUsed = false;
+  game.portalsUsed = 0;
   game.drag = null;
   game.keyboardAiming = false;
   game.trauma = 0;
@@ -323,6 +325,7 @@ function handleFlightEvent(ev) {
       break;
     }
     case 'portal': {
+      game.portalsUsed++;
       audio.portal();
       if (!juiceOff()) {
         renderer.ring(game.probe.x, game.probe.y, '#b78cff', 70, 0.5);
